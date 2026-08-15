@@ -1,0 +1,435 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>よるのおしたく</title>
+<style>
+:root{
+  --sky1:#273a70;--sky2:#8d79b8;--cream:#fffdf5;
+  --yellow:#ffe59a;--pink:#ffd5e5;--mint:#d7f6e8;--lav:#e8ddff;--text:#4e4b66;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif}
+body{background:linear-gradient(180deg,var(--sky1),var(--sky2));color:#fff}
+button{border:none;border-radius:22px;padding:18px 14px;font-size:20px;font-weight:700;cursor:pointer;box-shadow:0 8px 18px rgba(49,35,93,.18)}
+button:active{transform:scale(.98)}
+.screen{display:none;min-height:100vh}
+.screen.active{display:flex}
+.center{width:min(100%,480px);margin:auto;padding:18px 16px 28px}
+.card{background:rgba(255,253,245,.97);color:var(--text);border-radius:30px;padding:22px;box-shadow:0 18px 40px rgba(32,23,80,.18)}
+.cover{position:relative;overflow:hidden;min-height:650px;text-align:center;padding:28px 20px 24px}
+.moon{width:112px;height:112px;margin:4px auto 14px;display:flex;align-items:center;justify-content:center;font-size:82px;filter:drop-shadow(0 0 14px rgba(255,244,190,.35))}
+.rays{position:absolute;inset:0;pointer-events:none}
+.rays span{position:absolute;font-size:28px;}
+.rays span:nth-child(1){left:8%;top:9%}.rays span:nth-child(2){right:8%;top:15%}
+.rays span:nth-child(3){left:13%;top:33%}.rays span:nth-child(4){right:12%;top:36%}
+@keyframes twinkle{0%,100%{opacity:.45;transform:scale(.9)}50%{opacity:1;transform:scale(1.15)}}
+.cover h1{font-size:38px;line-height:1.35;margin:0 0 6px}
+.subtitle{font-size:19px;margin-bottom:14px}
+.clouds{display:flex;justify-content:space-between;align-items:flex-end;margin:8px -10px 4px}
+.cloud{font-size:48px}.house{font-size:76px}
+.mode-grid{display:grid;gap:13px;margin-top:12px}
+.mode-btn{width:100%;background:#fff;color:var(--text);text-align:left}
+.mode-btn.normal{border:4px solid var(--yellow)}.mode-btn.care{border:4px solid var(--lav)}
+.mode-btn small{display:block;font-size:14px;line-height:1.5;font-weight:500;margin-top:5px}
+.task-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.task-btn{min-height:124px;background:#fff;color:var(--text)}
+.task-btn.done{background:var(--mint)}
+.task-btn .icon{display:block;font-size:40px;margin-bottom:4px}
+.ghost{width:100%;background:rgba(255,255,255,.22);color:#fff;border:2px solid rgba(255,255,255,.55)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.progress{height:12px;background:rgba(255,255,255,.35);border-radius:999px;overflow:hidden;margin:12px 0 18px}
+.bar{height:100%;width:0;background:linear-gradient(90deg,#ffe59a,#ffd5e5);transition:.3s}
+.badge{display:inline-block;background:rgba(255,255,255,.24);padding:7px 12px;border-radius:999px;margin-bottom:10px}
+
+#cameraScreen{position:fixed;inset:0;background:#000;z-index:10}
+#cameraVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.cameraShade{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(24,31,76,.56),rgba(0,0,0,.08) 45%,rgba(31,27,67,.68))}
+.cameraUI{position:absolute;inset:0;padding:max(18px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:space-between}
+.cameraTop{text-align:center}
+.cameraTop h1{margin:0;font-size:28px}
+.cameraCard{background:rgba(35,66,93,.72);backdrop-filter:blur(6px);border:2px solid rgba(255,255,255,.42);border-radius:24px;padding:16px;text-align:center}
+.cameraIcon{font-size:54px}
+.cameraTitle{font-size:28px;font-weight:800;margin:2px 0 6px}
+.cameraGuide{font-size:20px;line-height:1.5;white-space:pre-line}
+.motionMeter{height:16px;background:rgba(255,255,255,.3);border-radius:999px;overflow:hidden;margin-top:14px}
+.motionFill{height:100%;width:0;background:#fff29a;transition:.12s}
+.cameraStatus{font-size:16px;font-weight:700;margin-top:8px;min-height:24px}
+.cameraControls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cameraControls button{box-shadow:none}
+.doneBtn{background:var(--yellow);color:#5a5032}
+.backBtn{background:rgba(255,255,255,.22);color:#fff;border:2px solid rgba(255,255,255,.5)}
+.hidden{display:none!important}
+.end{text-align:center}
+.end h1{font-size:38px}
+
+.expressionBadge{
+  display:inline-block;
+  margin-top:10px;
+  padding:7px 12px;
+  border-radius:999px;
+  background:rgba(255,255,255,.18);
+  border:1px solid rgba(255,255,255,.35);
+  font-size:15px;
+  font-weight:700;
+}
+
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+</head>
+<body>
+
+<section id="modeScreen" class="screen active">
+  <div class="center">
+    <div class="card cover">
+      <div class="rays"><span>⭐</span><span>🌙</span><span>✨</span><span>⭐</span></div>
+      <div class="moon">🌙</div>
+      <h1>よるの<br>おしたく</h1>
+      <p class="subtitle">おふろ・はみがき・おきがえ・おやすみ</p>
+      <div class="clouds"><div class="cloud">⭐</div><div class="house">🏠</div><div class="cloud">🌙</div></div>
+      <p style="font-size:20px;margin-bottom:12px">モードを えらんでね</p>
+      <div class="mode-grid">
+        <button class="mode-btn normal" onclick="startNormal()">🌙 つうじょうばん<small>きまった じゅんばんで すすみます</small></button>
+        <button class="mode-btn care" onclick="startCare()">💜 はいりょばん<small>すきな じゅんばんで えらべます</small></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="careMenu" class="screen">
+  <div class="center">
+    <div class="badge">はいりょばん</div>
+    <h1>やりたいものを<br>えらんでね</h1>
+    <div class="progress"><div id="careBar" class="bar"></div></div>
+    <div id="taskGrid" class="task-grid"></div>
+    <div class="row">
+      <button class="ghost" onclick="goHome()">モードを かえる</button>
+      <button class="ghost" onclick="resetCare()">やりなおす</button>
+    </div>
+  </div>
+</section>
+
+<section id="endScreen" class="screen">
+  <div class="center">
+    <div class="card end">
+      <div style="font-size:42px">🌙 ⭐ 💤</div>
+      <h1>よるの おしたく<br>できたね！</h1>
+      <p style="font-size:21px;line-height:1.7">きょうも いちにち<br>おつかれさま。おやすみなさい</p>
+    </div>
+  </div>
+</section>
+
+<section id="cameraScreen" class="screen">
+  <video id="cameraVideo" autoplay playsinline muted></video>
+  <canvas id="cameraCanvas" class="hidden"></canvas>
+  <div class="cameraShade"></div>
+  <div class="cameraUI">
+    <div class="cameraTop"><h1>🌙 よるのおしたく</h1></div>
+    <div class="cameraCard">
+      <div id="cameraIcon" class="cameraIcon"></div>
+      <div id="cameraTitle" class="cameraTitle"></div>
+      <div id="cameraGuide" class="cameraGuide"></div>
+      <div class="motionMeter"><div id="motionFill" class="motionFill"></div></div>
+      <div id="cameraStatus" class="cameraStatus"></div>
+<div id="expressionBadge" class="expressionBadge">おかお：じゅんびちゅう</div>
+    </div>
+    <div class="cameraControls">
+      <button class="backBtn" onclick="backFromCamera()">もどる</button>
+      <button class="doneBtn" onclick="completeTask()">できた！</button>
+    </div>
+  </div>
+</section>
+
+<script>
+const tasks=[
+ {id:"toilet",icon:"🚽",title:"トイレ",guide:"ゆっくり たって\nすわってみよう",notes:[392.00,440.00,493.88,440.00]},
+ {id:"bath",icon:"🛁",title:"おふろ",guide:"からだを やさしく\nあらう まねをしよう",notes:[392.00,493.88,587.33,493.88]},
+ {id:"pajamas",icon:"👕",title:"パジャマ",guide:"りょうてを あげて\nゆっくり おきがえ",notes:[329.63,392.00,493.88,392.00]},
+ {id:"brush",icon:"🪥",title:"はみがき",guide:"おくちの ちかくで\nやさしく てを うごかそう",notes:[523.25,659.25,783.99,659.25]},
+ {id:"tomorrow",icon:"🎒",title:"あしたの じゅんび",guide:"もちものを そろえるように\nてを うごかしてみよう",notes:[440.00,523.25,587.33,523.25]},
+ {id:"goodnight",icon:"🌙",title:"おやすみ",guide:"ゆっくり しんこきゅう\nおやすみの じゅんび",notes:[261.63,329.63,392.00,329.63]}
+];
+
+let mode="normal";
+let normalIndex=0;
+let careDone={toilet:false,bath:false,pajamas:false,brush:false,tomorrow:false,goodnight:false};
+let currentTask=null;
+let stream=null, timer=null, lastFrame=null, motionScore=0;
+let audioCtx=null, bgmTimer=null, gainNode=null;
+let completing=false;
+let faceMesh=null;
+let faceBusy=false;
+let expression="calm";
+let expressionStable="calm";
+let expressionVotes=[];
+let lastExpressionChange=0;
+
+function show(id){
+ document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+ document.getElementById(id).classList.add("active");
+}
+function startNormal(){
+ mode="normal"; normalIndex=0; openTask(tasks[0]);
+}
+function startCare(){
+ mode="care"; renderCareMenu(); show("careMenu");
+}
+function renderCareMenu(){
+ const grid=document.getElementById("taskGrid"); grid.innerHTML="";
+ tasks.forEach(t=>{
+   const b=document.createElement("button");
+   b.className="task-btn"+(careDone[t.id]?" done":"");
+   b.innerHTML=`<span class="icon">${t.icon}</span>${t.title}<br><small>${careDone[t.id]?"できた！":"えらぶ"}</small>`;
+   b.onclick=()=>openTask(t); grid.appendChild(b);
+ });
+ const count=Object.values(careDone).filter(Boolean).length;
+ document.getElementById("careBar").style.width=(count/tasks.length*100)+"%";
+}
+function openTask(task){
+ currentTask=task; motionScore=0; lastFrame=null; completing=false;
+ document.getElementById("cameraIcon").textContent=task.icon;
+ document.getElementById("cameraTitle").textContent=task.title;
+ document.getElementById("cameraGuide").textContent=task.guide;
+ document.getElementById("motionFill").style.width="0%";
+ document.getElementById("cameraStatus").textContent="カメラを じゅんびしています";
+ show("cameraScreen");
+ startCamera();
+ startBGM(expressionNotes(expressionStable));
+}
+
+function distance(a,b){
+ const dx=a.x-b.x, dy=a.y-b.y;
+ return Math.hypot(dx,dy);
+}
+
+function classifyExpression(landmarks){
+ // MediaPipe FaceMesh landmark indices:
+ // mouth corners 61,291; upper/lower lip 13,14; eyes 33/133 and 362/263; brows 70/300.
+ const mouthW=distance(landmarks[61],landmarks[291]);
+ const mouthOpen=distance(landmarks[13],landmarks[14]);
+ const eyeL=distance(landmarks[159],landmarks[145]);
+ const eyeR=distance(landmarks[386],landmarks[374]);
+ const browL=distance(landmarks[70],landmarks[159]);
+ const browR=distance(landmarks[300],landmarks[386]);
+
+ const smileRatio = mouthW / Math.max(mouthOpen,0.001);
+ const eyeOpen=(eyeL+eyeR)/2;
+ const brow=(browL+browR)/2;
+
+ // Gentle, approximate classification for music switching only.
+ if(mouthOpen > 0.045) return "surprised";
+ if(smileRatio > 7.1) return "happy";
+ if(eyeOpen < 0.018) return "sleepy";
+ if(brow < 0.025) return "soft";
+ return "calm";
+}
+
+function expressionText(key){
+ return {
+   happy:"にこにこ",
+   surprised:"びっくり",
+   sleepy:"ねむそう",
+   soft:"やさしい おかお",
+   calm:"おだやか"
+ }[key] || "おだやか";
+}
+
+function expressionNotes(key){
+ const sets={
+   happy:[523.25,659.25,783.99,1046.5],
+   surprised:[587.33,783.99,987.77,783.99],
+   sleepy:[261.63,329.63,392.00,329.63],
+   soft:[329.63,392.00,493.88,392.00],
+   calm:[392.00,493.88,587.33,493.88]
+ };
+ return sets[key] || sets.calm;
+}
+
+function setExpression(key){
+ expression=key;
+ expressionVotes.push(key);
+ if(expressionVotes.length>7) expressionVotes.shift();
+
+ const counts={};
+ expressionVotes.forEach(v=>counts[v]=(counts[v]||0)+1);
+ const best=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0]?.[0] || "calm";
+
+ if(best!==expressionStable && Date.now()-lastExpressionChange>1800){
+   expressionStable=best;
+   lastExpressionChange=Date.now();
+   const badge=document.getElementById("expressionBadge");
+   if(badge) badge.textContent="おかお："+expressionText(best);
+   // Switch the BGM smoothly when the expression changes.
+   startBGM(expressionNotes(best));
+ }
+}
+
+function initFaceMesh(){
+ if(faceMesh || typeof FaceMesh==="undefined") return;
+ faceMesh=new FaceMesh({
+   locateFile:(file)=>`https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+ });
+ faceMesh.setOptions({
+   maxNumFaces:1,
+   refineLandmarks:true,
+   minDetectionConfidence:0.55,
+   minTrackingConfidence:0.55
+ });
+ faceMesh.onResults((results)=>{
+   faceBusy=false;
+   const badge=document.getElementById("expressionBadge");
+   if(results.multiFaceLandmarks && results.multiFaceLandmarks.length){
+     setExpression(classifyExpression(results.multiFaceLandmarks[0]));
+   }else if(badge){
+     badge.textContent="おかお：みつけています";
+   }
+ });
+}
+
+async function detectExpression(){
+ if(faceBusy || !faceMesh || completing) return;
+ const video=document.getElementById("cameraVideo");
+ if(!video || video.readyState<2) return;
+ faceBusy=true;
+ try{
+   await faceMesh.send({image:video});
+ }catch(e){
+   faceBusy=false;
+ }
+}
+
+
+async function startCamera(){
+ const video=document.getElementById("cameraVideo");
+ try{
+   if(!stream){
+     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});
+     video.srcObject=stream;
+     await video.play();
+   }else if(video.srcObject!==stream){
+     video.srcObject=stream;
+     await video.play();
+   }
+   document.getElementById("cameraStatus").textContent="うごくと ゲージが たまるよ";
+    initFaceMesh();
+    const badge=document.getElementById("expressionBadge");
+    if(badge) badge.textContent="おかお：みつけています";
+   if(timer) clearInterval(timer);
+   timer=setInterval(detectMotion,180);
+ }catch(e){
+   document.getElementById("cameraStatus").textContent="カメラが つかえません。「できた！」を おしてね";
+ }
+}
+function stopCamera(){
+ if(timer){clearInterval(timer);timer=null}
+ if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+}
+function detectMotion(){
+ if(completing) return;
+ detectExpression();
+ const video=document.getElementById("cameraVideo");
+ if(video.readyState<2) return;
+ const c=document.getElementById("cameraCanvas"),ctx=c.getContext("2d",{willReadFrequently:true});
+ c.width=96;c.height=128;ctx.drawImage(video,0,0,c.width,c.height);
+ const frame=ctx.getImageData(0,0,c.width,c.height).data;
+ if(lastFrame){
+   let diff=0,samples=0;
+   for(let i=0;i<frame.length;i+=16){
+     diff+=Math.abs(frame[i]-lastFrame[i])+Math.abs(frame[i+1]-lastFrame[i+1])+Math.abs(frame[i+2]-lastFrame[i+2]);samples++;
+   }
+   const avg=diff/(samples*3);
+   if(avg>8) motionScore=Math.min(100,motionScore+7);
+   document.getElementById("motionFill").style.width=motionScore+"%";
+   if(motionScore>=100){
+     completing=true;
+     document.getElementById("cameraStatus").textContent="できた！";
+     if(timer){clearInterval(timer);timer=null}
+     stopBGM();
+     playSparkle();
+     setTimeout(()=>completeTask(true),850);
+   }
+ }
+ lastFrame=new Uint8ClampedArray(frame);
+}
+function completeTask(fromGauge=false){
+ if(completing && !fromGauge) return;
+ completing=true;
+ if(timer){clearInterval(timer);timer=null}
+ stopBGM();
+ if(!fromGauge) playSparkle();
+ setTimeout(()=>{
+   if(mode==="normal"){
+     normalIndex++;
+     if(normalIndex>=tasks.length){show("endScreen");stopCamera();}
+     else openTask(tasks[normalIndex]);
+   }else{
+     careDone[currentTask.id]=true;
+     if(Object.values(careDone).every(Boolean)){show("endScreen");stopCamera();}
+     else{renderCareMenu();show("careMenu");}
+   }
+ }, fromGauge ? 0 : 500);
+}
+function backFromCamera(){
+ if(timer){clearInterval(timer);timer=null}
+ stopBGM();
+ if(mode==="care"){renderCareMenu();show("careMenu")}
+ else goHome();
+}
+function resetCare(){
+ careDone={toilet:false,bath:false,pajamas:false,brush:false,tomorrow:false,goodnight:false};
+ renderCareMenu();
+}
+function goHome(){
+ stopCamera(); stopBGM(); show("modeScreen");
+}
+function playSparkle(){
+ audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+ if(audioCtx.state==="suspended") audioCtx.resume();
+ const now=audioCtx.currentTime;
+ [1046.5,1318.51,1567.98,2093.0].forEach((freq,i)=>{
+   const osc=audioCtx.createOscillator(),g=audioCtx.createGain();
+   osc.type="sine";osc.frequency.setValueAtTime(freq,now+i*.07);
+   g.gain.setValueAtTime(.0001,now+i*.07);
+   g.gain.exponentialRampToValueAtTime(.12,now+i*.07+.015);
+   g.gain.exponentialRampToValueAtTime(.0001,now+i*.07+.22);
+   osc.connect(g).connect(audioCtx.destination);
+   osc.start(now+i*.07);osc.stop(now+i*.07+.24);
+ });
+}
+function startBGM(notes){
+ stopBGM();
+ audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+ if(audioCtx.state==="suspended") audioCtx.resume();
+ gainNode=audioCtx.createGain();gainNode.gain.value=.024;gainNode.connect(audioCtx.destination);
+ let i=0;
+ const playNote=()=>{
+   const osc=audioCtx.createOscillator(),g=audioCtx.createGain();
+   osc.type="sine";osc.frequency.value=notes[i%notes.length];
+   g.gain.setValueAtTime(.0001,audioCtx.currentTime);
+   g.gain.exponentialRampToValueAtTime(.32,audioCtx.currentTime+.05);
+   g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+.72);
+   osc.connect(g).connect(gainNode);osc.start();osc.stop(audioCtx.currentTime+.78);i++;
+ };
+ playNote();bgmTimer=setInterval(playNote,820);
+}
+function stopBGM(){
+ if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null}
+ if(gainNode){
+   try{
+     const old=gainNode;
+     old.gain.cancelScheduledValues(audioCtx.currentTime);
+     old.gain.setValueAtTime(Math.max(old.gain.value,.0001),audioCtx.currentTime);
+     old.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+.18);
+     setTimeout(()=>{try{old.disconnect()}catch(e){}},220);
+   }catch(e){}
+   gainNode=null;
+ }
+}
+</script>
+</body>
+</html>
